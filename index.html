@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acoustic Signal Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060b12;
+  --surface: #0b1422;
+  --surface2: #0f1c30;
+  --border: #1a2d4a;
+  --accent: #00c8ff;
+  --green: #00e5a0;
+  --red: #ff4d6d;
+  --text: #c0d5f0;
+  --text-dim: #4e6d96;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  padding: 28px 20px 80px;
+  background-image:
+    radial-gradient(ellipse at 15% 8%, rgba(0,80,180,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 92%, rgba(0,200,255,0.04) 0%, transparent 55%);
+}
+
+header {
+  max-width: 1100px; margin: 0 auto 32px;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  border-bottom: 1px solid var(--border); padding-bottom: 16px;
+}
+.title-block h1 { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+.title-block p  { font-size: 0.75rem; color: var(--text-dim); margin-top: 4px; font-family: var(--mono); }
+.badge { font-family: var(--mono); font-size: 0.6rem; padding: 4px 10px; border-radius: 3px;
+  background: rgba(0,200,255,0.07); border: 1px solid rgba(0,200,255,0.2); color: var(--accent); letter-spacing: 1px; }
+
+.main { max-width: 1100px; margin: 0 auto; }
+
+/* ── Upload Row ── */
+.upload-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: 10px; padding: 28px 20px;
+  text-align: center; cursor: pointer; transition: all 0.2s; position: relative;
+  background: var(--surface);
+}
+.upload-zone.healthy-zone { border-color: rgba(0,229,160,0.3); }
+.upload-zone.unhealthy-zone { border-color: rgba(255,77,109,0.3); }
+.upload-zone.healthy-zone:hover, .upload-zone.healthy-zone.drag-over {
+  border-color: var(--green); background: rgba(0,229,160,0.04); }
+.upload-zone.unhealthy-zone:hover, .upload-zone.unhealthy-zone.drag-over {
+  border-color: var(--red); background: rgba(255,77,109,0.04); }
+.upload-zone.loaded.healthy-zone  { border-style: solid; border-color: var(--green); }
+.upload-zone.loaded.unhealthy-zone { border-style: solid; border-color: var(--red); }
+
+.zone-icon { font-size: 1.8rem; display: block; margin-bottom: 8px; opacity: 0.6; }
+.zone-label { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+.healthy-zone .zone-label { color: var(--green); }
+.unhealthy-zone .zone-label { color: var(--red); }
+.zone-hint { font-size: 0.72rem; color: var(--text-dim); line-height: 1.6; }
+.zone-filename { font-family: var(--mono); font-size: 0.68rem; margin-top: 8px;
+  padding: 4px 10px; border-radius: 4px; display: inline-block; }
+.healthy-zone .zone-filename { background: rgba(0,229,160,0.1); color: var(--green); }
+.unhealthy-zone .zone-filename { background: rgba(255,77,109,0.1); color: var(--red); }
+input[type=file] { display: none; }
+
+/* ── Action Bar ── */
+.action-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+#analyzeBtn {
+  background: var(--accent); color: #000; border: none; border-radius: 8px;
+  padding: 14px 40px; font-family: var(--mono); font-size: 0.85rem; font-weight: 700;
+  letter-spacing: 1px; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+}
+#analyzeBtn:hover { background: #33d4ff; box-shadow: 0 4px 20px rgba(0,200,255,0.3); }
+#analyzeBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+.status-text { font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); }
+
+/* ── Progress ── */
+#progressWrap { display: none; margin-bottom: 24px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; }
+#progressLabel { font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim); margin-bottom: 8px; }
+.prog-bg { background: var(--surface2); border-radius: 3px; height: 5px; overflow: hidden; border: 1px solid var(--border); }
+#progressBar { height: 100%; width: 0%; background: linear-gradient(90deg, #0066cc, var(--accent));
+  border-radius: 3px; transition: width 0.3s ease; box-shadow: 0 0 6px var(--accent); }
+
+/* ── Analysis Sections ── */
+#results { display: none; }
+.analysis-section { margin-bottom: 36px; }
+.section-header { margin-bottom: 14px; }
+.section-header h2 { font-family: var(--mono); font-size: 0.9rem; font-weight: 700;
+  color: var(--accent); margin-bottom: 4px; }
+.section-header p { font-size: 0.78rem; color: var(--text-dim); line-height: 1.6; max-width: 820px; }
+.section-divider { height: 1px; background: var(--border); margin-bottom: 14px; }
+
+/* ── Canvas Plots ── */
+.plot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plot-row.four-col { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.canvas-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px; overflow: hidden; }
+.canvas-wrap canvas { display: block; width: 100%; height: auto; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <h1>// ACOUSTIC SIGNAL ANALYZER</h1>
+    <p>Time Domain · FFT · PSD · STFT · CWT · MFCC — Sandwiched Composite Plate SHM</p>
+  </div>
+  <div class="badge">ML HW1</div>
+</header>
+
+<div class="main">
+
+  <div class="upload-row">
+    <div class="upload-zone healthy-zone" id="healthyZone" onclick="document.getElementById('healthyInput').click()">
+      <span class="zone-icon">◈</span>
+      <div class="zone-label">Healthy Cell</div>
+      <div class="zone-hint">Drop or click to upload .wav recording<br>from a healthy (bonded) cell</div>
+      <div class="zone-filename" id="healthyName" style="display:none"></div>
+      <input type="file" id="healthyInput" accept=".wav,.m4a,.mp3,.ogg">
+    </div>
+    <div class="upload-zone unhealthy-zone" id="unhealthyZone" onclick="document.getElementById('unhealthyInput').click()">
+      <span class="zone-icon">◈</span>
+      <div class="zone-label">Unhealthy Cell</div>
+      <div class="zone-hint">Drop or click to upload .wav recording<br>from an unhealthy (debonded) cell</div>
+      <div class="zone-filename" id="unhealthyName" style="display:none"></div>
+      <input type="file" id="unhealthyInput" accept=".wav,.m4a,.mp3,.ogg">
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button id="analyzeBtn" disabled onclick="runAnalysis()">▶ ANALYZE</button>
+    <span class="status-text" id="statusText">Upload both files to begin</span>
+  </div>
+
+  <div id="progressWrap">
+    <div id="progressLabel">Initializing…</div>
+    <div class="prog-bg"><div id="progressBar"></div></div>
+  </div>
+
+  <div id="results">
+
+    <div class="analysis-section" id="sec-time">
+      <div class="section-header">
+        <h2>1 // Time Domain Waveform</h2>
+        <p>Full recording showing all impact events. Each spike is a single tap followed by a decaying ring-down. The healthy cell (blue) typically shows slower energy dissipation than the unhealthy (red).</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvTimeFull_H" width="480" height="190"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvTimeFull_U" width="480" height="190"></canvas></div>
+      </div>
+      <br>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvTimeTrim_H" width="480" height="190"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvTimeTrim_U" width="480" height="190"></canvas></div>
+      </div>
+    </div>
+
+    <div class="analysis-section" id="sec-fft">
+      <div class="section-header">
+        <h2>2 // Fast Fourier Transform</h2>
+        <p>Single-sided FFT magnitude spectrum. Healthy cells show a concentrated dominant resonance peak (~2 kHz). Damage redistributes energy across multiple comparable peaks — spectral broadening is a key damage indicator.</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvFFT_H" width="480" height="210"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvFFT_U" width="480" height="210"></canvas></div>
+      </div>
+    </div>
+
+    <div class="analysis-section" id="sec-psd">
+      <div class="section-header">
+        <h2>3 // Power Spectral Density</h2>
+        <p>Welch PSD in dB scale (top) and linear scale (bottom). The dB scale reveals low-energy structure across the full spectrum. The linear scale highlights peak magnitudes directly. Both share the same y-axis range for valid comparison.</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvPSD_HdB" width="480" height="200"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvPSD_UdB" width="480" height="200"></canvas></div>
+      </div>
+      <br>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvPSD_Hlin" width="480" height="200"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvPSD_Ulin" width="480" height="200"></canvas></div>
+      </div>
+    </div>
+
+    <div class="analysis-section" id="sec-stft">
+      <div class="section-header">
+        <h2>4 // Short-Time Fourier Transform</h2>
+        <p>STFT spectrogram showing frequency content over time (512-sample Hann window, 87.5% overlap). The healthy cell sustains energy in low-frequency bands longer. Brighter colors = higher energy.</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvSTFT_H" width="480" height="250"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvSTFT_U" width="480" height="250"></canvas></div>
+      </div>
+    </div>
+
+    <div class="analysis-section" id="sec-cwt">
+      <div class="section-header">
+        <h2>5 // Continuous Wavelet Transform</h2>
+        <p>CWT scalogram using the Morlet wavelet with adaptive time-frequency resolution — shorter windows at high frequencies, longer at low frequencies. The fundamental resonance mode (~1.5–2 kHz) decays faster in the unhealthy specimen.</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvCWT_H" width="480" height="250"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvCWT_U" width="480" height="250"></canvas></div>
+      </div>
+    </div>
+
+    <div class="analysis-section" id="sec-mfcc">
+      <div class="section-header">
+        <h2>6 // Mel-Frequency Cepstral Coefficients</h2>
+        <p>MFCC heatmap (13 coefficients, 25ms frames, 10ms hop). The energy envelope (coefficient 0, bottom) shows impact onset and decay. The healthy cell sustains warmer, richer spectral structure across more frames.</p>
+      </div>
+      <div class="section-divider"></div>
+      <div class="plot-row">
+        <div class="canvas-wrap"><canvas id="cvMFCC_H" width="480" height="230"></canvas></div>
+        <div class="canvas-wrap"><canvas id="cvMFCC_U" width="480" height="230"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  AUDIO DECODING
+// ═══════════════════════════════════════════════
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+async function decodeFile(file) {
+  const buf = await file.arrayBuffer();
+  const ctx = getAudioCtx();
+  const decoded = await ctx.decodeAudioData(buf);
+  let sig;
+  if (decoded.numberOfChannels === 1) {
+    sig = new Float64Array(decoded.getChannelData(0));
+  } else {
+    const ch0 = decoded.getChannelData(0), ch1 = decoded.getChannelData(1);
+    sig = new Float64Array(ch0.length);
+    for (let i = 0; i < ch0.length; i++) sig[i] = (ch0[i] + ch1[i]) / 2;
+  }
+  // Normalize to [-1,1]
+  let mx = 0;
+  for (let i = 0; i < sig.length; i++) mx = Math.max(mx, Math.abs(sig[i]));
+  if (mx > 0) for (let i = 0; i < sig.length; i++) sig[i] /= mx;
+  return { sig, sr: decoded.sampleRate };
+}
+
+// ═══════════════════════════════════════════════
+//  SIGNAL UTILITIES
+// ═══════════════════════════════════════════════
+function nextPow2(n) { return Math.pow(2, Math.ceil(Math.log2(n))); }
+
+function fftInPlace(re, im) {
+  const n = re.length;
+  let j = 0;
+  for (let i = 1; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const half = len >> 1;
+    const wA = -2 * Math.PI / len;
+    const wR = Math.cos(wA), wI = Math.sin(wA);
+    for (let i = 0; i < n; i += len) {
+      let cR = 1, cI = 0;
+      for (let k = 0; k < half; k++) {
+        const uR = re[i+k], uI = im[i+k];
+        const vR = re[i+k+half]*cR - im[i+k+half]*cI;
+        const vI = re[i+k+half]*cI + im[i+k+half]*cR;
+        re[i+k] = uR+vR; im[i+k] = uI+vI;
+        re[i+k+half] = uR-vR; im[i+k+half] = uI-vI;
+        const nR = cR*wR - cI*wI; cI = cR*wI + cI*wR; cR = nR;
+      }
+    }
+  }
+}
+
+// Resample using linear interp
+function resample(sig, fromSr, toSr) {
+  if (fromSr === toSr) return sig;
+  const newLen = Math.round(sig.length * toSr / fromSr);
+  const out = new Float64Array(newLen);
+  const ratio = fromSr / toSr;
+  for (let i = 0; i < newLen; i++) {
+    const pos = i * ratio;
+    const lo = Math.floor(pos);
+    const hi = Math.min(lo + 1, sig.length - 1);
+    out[i] = sig[lo] + (pos - lo) * (sig[hi] - sig[lo]);
+  }
+  return out;
+}
+
+// Auto-extract first clean single impact (~150ms)
+function extractFirstImpact(sig, sr, durationMs = 150) {
+  const wLen = Math.floor(sr * durationMs / 1000);
+  // Find peak
+  let peakIdx = 0, peakVal = 0;
+  const searchLen = Math.min(sig.length, Math.floor(sr * 3)); // search first 3s
+  for (let i = 0; i < searchLen; i++) {
+    if (Math.abs(sig[i]) > peakVal) { peakVal = Math.abs(sig[i]); peakIdx = i; }
+  }
+  const preMs = Math.floor(sr * 0.015); // 15ms before peak
+  const start = Math.max(0, peakIdx - preMs);
+  const end = Math.min(sig.length, start + wLen);
+  const out = sig.slice(start, end);
+  // Normalize trimmed
+  let mx = 0;
+  for (let v of out) mx = Math.max(mx, Math.abs(v));
+  if (mx > 0) { const o = new Float64Array(out.length); for (let i=0;i<out.length;i++) o[i]=out[i]/mx; return o; }
+  return out;
+}
+
+// ═══════════════════════════════════════════════
+//  SIGNAL PROCESSING
+// ═══════════════════════════════════════════════
+
+// FFT magnitude spectrum (single-sided, normalized by N)
+function computeFFT(sig, sr) {
+  const N = nextPow2(Math.max(sig.length, 1024));
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let i = 0; i < sig.length; i++) re[i] = sig[i];
+  fftInPlace(re, im);
+  const half = Math.floor(N/2) + 1;
+  const mag = new Float64Array(half);
+  for (let i = 0; i < half; i++) {
+    mag[i] = Math.sqrt(re[i]*re[i] + im[i]*im[i]) / N;
+    if (i > 0 && i < half-1) mag[i] *= 2;
+  }
+  const freqs = new Float64Array(half);
+  for (let i = 0; i < half; i++) freqs[i] = i * sr / N / 1000; // kHz
+  return { mag, freqs };
+}
+
+// Welch PSD
+function computePSD(sig, sr, nperseg = 4096) {
+  // Ensure nperseg is power of 2
+  nperseg = Math.min(nperseg, nextPow2(sig.length));
+  if (nperseg < 64) nperseg = 64;
+  const hop = nperseg >> 1;
+  const win = new Float64Array(nperseg);
+  for (let i = 0; i < nperseg; i++) win[i] = 0.5*(1-Math.cos(2*Math.PI*i/(nperseg-1)));
+  const nF = nperseg/2 + 1;
+  const psd = new Float64Array(nF);
+  let count = 0;
+  for (let s = 0; s + nperseg <= sig.length; s += hop) {
+    const re = new Float64Array(nperseg), im = new Float64Array(nperseg);
+    for (let i = 0; i < nperseg; i++) re[i] = sig[s+i] * win[i];
+    fftInPlace(re, im);
+    for (let i = 0; i < nF; i++) psd[i] += re[i]*re[i] + im[i]*im[i];
+    count++;
+  }
+  if (count === 0) { for(let i=0;i<nF;i++) psd[i]=1e-20; count=1; }
+  const winPow = win.reduce((a,v)=>a+v*v, 0);
+  const freqs = new Float64Array(nF);
+  for (let i = 0; i < nF; i++) {
+    psd[i] = psd[i] / (count * winPow * sr) * (i>0&&i<nF-1 ? 2 : 1);
+    freqs[i] = i * sr / nperseg / 1000; // kHz
+  }
+  return { psd, freqs };
+}
+
+// STFT — returns matrix[freqIdx][timeIdx] = dB
+function computeSTFT(sig, sr, nperseg=512, noverlap=448) {
+  const hop = nperseg - noverlap;
+  const win = new Float64Array(nperseg);
+  for (let i = 0; i < nperseg; i++) win[i] = 0.5*(1-Math.cos(2*Math.PI*i/(nperseg-1)));
+  const nF = nperseg/2 + 1;
+  const nFrames = Math.max(1, Math.floor((sig.length - nperseg) / hop) + 1);
+  // Subsample time axis for display efficiency (max 300 cols)
+  const step = Math.max(1, Math.floor(nFrames / 300));
+  const nDisplay = Math.floor(nFrames / step);
+  const matrix = [];
+  for (let f = 0; f < nF; f++) matrix.push(new Float32Array(nDisplay));
+  const times = new Float32Array(nDisplay);
+  const freqs = new Float32Array(nF);
+  for (let i = 0; i < nF; i++) freqs[i] = i * sr / nperseg / 1000;
+  for (let d = 0; d < nDisplay; d++) {
+    const frame = d * step;
+    const start = frame * hop;
+    times[d] = (start + nperseg/2) / sr;
+    const re = new Float64Array(nperseg), im = new Float64Array(nperseg);
+    for (let i = 0; i < nperseg && start+i < sig.length; i++) re[i] = sig[start+i] * win[i];
+    fftInPlace(re, im);
+    for (let f = 0; f < nF; f++) {
+      const mag = Math.sqrt(re[f]*re[f] + im[f]*im[f]);
+      matrix[f][d] = 20 * Math.log10(Math.max(mag, 1e-10));
+    }
+  }
+  return { matrix, times, freqs };
+}
+
+// CWT — Morlet wavelet via FFT convolution
+function computeCWT(sig, sr, nFreqs=96) {
+  const N = nextPow2(sig.length);
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let i = 0; i < sig.length; i++) re[i] = sig[i];
+  fftInPlace(re, im);
+
+  const omega0 = 6;
+  const fMin = Math.max(100, sr/N*2), fMax = sr * 0.35;
+  const freqs = new Float32Array(nFreqs);
+  for (let i = 0; i < nFreqs; i++)
+    freqs[i] = fMin * Math.pow(fMax/fMin, i/(nFreqs-1));
+
+  // Angular freq axis
+  const omg = new Float64Array(N);
+  for (let k = 0; k <= N/2; k++) omg[k] = 2*Math.PI*k*sr/N;
+  for (let k = N/2+1; k < N; k++) omg[k] = -2*Math.PI*(N-k)*sr/N;
+
+  // Subsample time axis for display (max 300 cols)
+  const timeStep = Math.max(1, Math.floor(sig.length / 300));
+  const nT = Math.floor(sig.length / timeStep);
+  const times = new Float32Array(nT);
+  for (let t = 0; t < nT; t++) times[t] = t * timeStep / sr;
+
+  const coeffs = []; // [nFreqs][nT]
+  for (let fi = 0; fi < nFreqs; fi++) {
+    const fc = freqs[fi];
+    const s = omega0 / (2*Math.PI*fc/sr);
+    const norm = Math.pow(Math.PI,-0.25) * Math.sqrt(2*Math.PI*s);
+    const cR = new Float64Array(N), cI = new Float64Array(N);
+    for (let k = 0; k < N; k++) {
+      if (omg[k] > 0) {
+        const arg = s * omg[k]/sr - omega0;
+        const wav = norm * Math.exp(-0.5*arg*arg);
+        cR[k] = re[k]*wav; cI[k] = im[k]*wav;
+      }
+    }
+    // IFFT
+    for (let k = 0; k < N; k++) cI[k] = -cI[k];
+    fftInPlace(cR, cI);
+    const row = new Float32Array(nT);
+    for (let t = 0; t < nT; t++) {
+      const idx = t * timeStep;
+      const rv = cR[idx]/N, iv = -cI[idx]/N;
+      row[t] = 20*Math.log10(Math.sqrt(rv*rv+iv*iv)+1e-10);
+    }
+    coeffs.push(row);
+  }
+  return { coeffs, freqs, times };
+}
+
+// MFCC — returns Float32Array[nMfcc][nFrames]
+function computeMFCC(sig, sr, nMfcc=13) {
+  const frameLen = Math.min(512, nextPow2(Math.floor(sr*0.025)));
+  const hopLen   = Math.floor(sr*0.010);
+  const nMel     = 26;
+
+  // Mel filterbank
+  const hzToMel = hz => 2595*Math.log10(1+hz/700);
+  const melToHz = m  => 700*(Math.pow(10,m/2595)-1);
+  const nF = frameLen/2 + 1;
+  const melLo = hzToMel(0), melHi = hzToMel(sr/2);
+  const melPts = Array.from({length:nMel+2},(_,i)=>melLo+i*(melHi-melLo)/(nMel+1));
+  const hzPts = melPts.map(melToHz);
+  const filters = [];
+  for (let m=1;m<=nMel;m++){
+    const f=new Float64Array(nF);
+    for(let k=0;k<nF;k++){
+      const freq=k*sr/frameLen;
+      if(freq>=hzPts[m-1]&&freq<=hzPts[m]) f[k]=(freq-hzPts[m-1])/(hzPts[m]-hzPts[m-1]);
+      else if(freq>hzPts[m]&&freq<=hzPts[m+1]) f[k]=(hzPts[m+1]-freq)/(hzPts[m+1]-hzPts[m]);
+    }
+    filters.push(f);
+  }
+
+  const win=new Float64Array(frameLen);
+  for(let i=0;i<frameLen;i++) win[i]=0.54-0.46*Math.cos(2*Math.PI*i/(frameLen-1));
+
+  const nFrames=Math.max(1,Math.floor((sig.length-frameLen)/hopLen)+1);
+  const mfccMat=[];
+  for(let m=0;m<nMfcc;m++) mfccMat.push(new Float32Array(nFrames));
+
+  for(let f=0;f<nFrames;f++){
+    const start=f*hopLen;
+    const re=new Float64Array(frameLen),im=new Float64Array(frameLen);
+    for(let i=0;i<frameLen&&start+i<sig.length;i++) re[i]=sig[start+i]*win[i];
+    fftInPlace(re,im);
+    const melE=new Float64Array(nMel);
+    for(let m=0;m<nMel;m++){
+      let e=0;
+      for(let k=0;k<nF;k++) e+=filters[m][k]*(re[k]*re[k]+im[k]*im[k]);
+      melE[m]=Math.log(Math.max(e,1e-10));
+    }
+    // DCT-II
+    for(let c=0;c<nMfcc;c++){
+      let s=0;
+      for(let m=0;m<nMel;m++) s+=melE[m]*Math.cos(Math.PI*c*(2*m+1)/(2*nMel));
+      mfccMat[c][f]=s;
+    }
+  }
+  return { mfccMat, nFrames };
+}
+
+// ═══════════════════════════════════════════════
+//  COLORMAPS
+// ═══════════════════════════════════════════════
+function inferno(t) {
+  t = Math.max(0,Math.min(1,t));
+  const stops=[
+    [0,0,4],[20,11,52],[58,10,100],[100,22,118],[140,36,115],
+    [178,52,104],[211,76,90],[242,109,67],[253,154,30],[252,200,72],[252,255,164]
+  ];
+  const i=t*(stops.length-1), lo=Math.floor(i), hi=Math.min(lo+1,stops.length-1), f=i-lo;
+  return stops[lo].map((v,j)=>Math.round(v+(stops[hi][j]-v)*f));
+}
+
+function jetLike(t) {
+  t = Math.max(0,Math.min(1,t));
+  const stops=[[0,0,128],[0,0,255],[0,255,255],[0,200,0],[255,255,0],[255,120,0],[255,0,0],[180,0,0]];
+  const i=t*(stops.length-1), lo=Math.floor(i), hi=Math.min(lo+1,stops.length-1), f=i-lo;
+  return stops[lo].map((v,j)=>Math.round(v+(stops[hi][j]-v)*f));
+}
+
+// ═══════════════════════════════════════════════
+//  CANVAS DRAWING UTILITIES
+// ═══════════════════════════════════════════════
+const M = { top:32, right:22, bottom:42, left:62 };
+const MH = { top:32, right:72, bottom:42, left:62 }; // heatmap has colorbar space
+
+function plotArea(cv, m) {
+  return { x:m.left, y:m.top, w:cv.width-m.left-m.right, h:cv.height-m.top-m.bottom };
+}
+
+function clearCanvas(cv) {
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#0b1422'; ctx.fillRect(0,0,cv.width,cv.height);
+}
+
+function drawFrame(cv, m, opts) {
+  const ctx=cv.getContext('2d');
+  const {x,y,w,h}=plotArea(cv,m);
+  ctx.fillStyle='#07111e'; ctx.fillRect(x,y,w,h);
+
+  const {xMin,xMax,yMin,yMax,title,xLabel,yLabel,xDecimals=2,yDecimals=1}=opts;
+  const nX=5, nY=4;
+
+  // Grid + ticks + labels
+  ctx.font='9px Space Mono'; ctx.fillStyle='#3a5578'; ctx.textAlign='center';
+  for(let i=0;i<=nX;i++){
+    const v=xMin+i*(xMax-xMin)/nX;
+    const px=x+i*w/nX;
+    ctx.beginPath(); ctx.strokeStyle='rgba(26,45,74,0.7)'; ctx.lineWidth=1;
+    ctx.moveTo(px,y); ctx.lineTo(px,y+h); ctx.stroke();
+    ctx.fillStyle='#3d5f88';
+    ctx.fillText(v.toFixed(xDecimals), px, y+h+14);
+  }
+  ctx.textAlign='right';
+  for(let i=0;i<=nY;i++){
+    const v=yMin+i*(yMax-yMin)/nY;
+    const py=y+h-i*h/nY;
+    ctx.beginPath(); ctx.strokeStyle='rgba(26,45,74,0.7)'; ctx.lineWidth=1;
+    ctx.moveTo(x,py); ctx.lineTo(x+w,py); ctx.stroke();
+    ctx.fillStyle='#3d5f88';
+    ctx.fillText(v.toFixed(yDecimals), x-6, py+3);
+  }
+  // Border
+  ctx.strokeStyle='#1a2d4a'; ctx.lineWidth=1; ctx.strokeRect(x,y,w,h);
+
+  // Title
+  ctx.font='11px Space Mono'; ctx.fillStyle='#8ab0d0'; ctx.textAlign='center';
+  ctx.fillText(title||'', cv.width/2, 20);
+
+  // X label
+  ctx.font='10px DM Sans'; ctx.fillStyle='#3d5f88'; ctx.textAlign='center';
+  ctx.fillText(xLabel||'', x+w/2, cv.height-4);
+
+  // Y label
+  ctx.save(); ctx.translate(12,y+h/2); ctx.rotate(-Math.PI/2);
+  ctx.font='10px DM Sans'; ctx.fillStyle='#3d5f88'; ctx.textAlign='center';
+  ctx.fillText(yLabel||'', 0,0);
+  ctx.restore();
+}
+
+function clipDraw(ctx, plotX, plotY, plotW, plotH, fn) {
+  ctx.save(); ctx.beginPath();
+  ctx.rect(plotX,plotY,plotW,plotH); ctx.clip();
+  fn(); ctx.restore();
+}
+
+function drawLinePlot(cv, m, xData, yData, color, opts) {
+  const ctx=cv.getContext('2d');
+  const {x,y,w,h}=plotArea(cv,m);
+  const {xMin,xMax,yMin,yMax,alpha=0.9,lineW=1}=opts;
+  const xRange=xMax-xMin, yRange=yMax-yMin;
+
+  clipDraw(ctx,x,y,w,h,()=>{
+    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=lineW; ctx.globalAlpha=alpha;
+    let first=true;
+    for(let i=0;i<xData.length;i++){
+      if(xData[i]<xMin||xData[i]>xMax) continue;
+      const px=x+(xData[i]-xMin)/xRange*w;
+      const py=y+h-(Math.max(yMin,Math.min(yMax,yData[i]))-yMin)/yRange*h;
+      first ? ctx.moveTo(px,py) : ctx.lineTo(px,py);
+      first=false;
+    }
+    ctx.stroke(); ctx.globalAlpha=1;
+  });
+}
+
+function drawHeatmap(cv, m, matrix, times, freqs, opts) {
+  // matrix[freqIdx][timeIdx]
+  const ctx=cv.getContext('2d');
+  const {x,y,w,h}=plotArea(cv,m);
+  const {vmin,vmax,cmap=inferno,title,xLabel,yLabel}=opts;
+  const nF=matrix.length, nT=matrix[0].length;
+
+  // Render to ImageData
+  const tmp=document.createElement('canvas');
+  tmp.width=nT; tmp.height=nF;
+  const tctx=tmp.getContext('2d');
+  const img=tctx.createImageData(nT,nF);
+  for(let fi=0;fi<nF;fi++){
+    for(let ti=0;ti<nT;ti++){
+      const t=Math.max(0,Math.min(1,(matrix[fi][ti]-vmin)/(vmax-vmin)));
+      const [R,G,B]=cmap(t);
+      const idx=((nF-1-fi)*nT+ti)*4;
+      img.data[idx]=R; img.data[idx+1]=G; img.data[idx+2]=B; img.data[idx+3]=255;
+    }
+  }
+  tctx.putImageData(img,0,0);
+  ctx.drawImage(tmp,x,y,w,h);
+
+  // Colorbar
+  if(m===MH){
+    const cbX=cv.width-m.right+8, cbW=10, cbH=h;
+    const cbImg=ctx.createImageData(1,cbH);
+    for(let i=0;i<cbH;i++){
+      const t=1-i/cbH;
+      const [R,G,B]=cmap(t);
+      const idx=i*4;
+      cbImg.data[idx]=R; cbImg.data[idx+1]=G; cbImg.data[idx+2]=B; cbImg.data[idx+3]=255;
+    }
+    const tmpCb=document.createElement('canvas'); tmpCb.width=1; tmpCb.height=cbH;
+    tmpCb.getContext('2d').putImageData(cbImg,0,0);
+    ctx.drawImage(tmpCb,cbX,y,cbW,cbH);
+    ctx.strokeStyle='#1a2d4a'; ctx.lineWidth=1; ctx.strokeRect(cbX,y,cbW,cbH);
+    // Colorbar labels
+    ctx.font='8px Space Mono'; ctx.fillStyle='#3d5f88'; ctx.textAlign='left';
+    ctx.fillText(vmax.toFixed(0), cbX+cbW+3, y+8);
+    ctx.fillText(Math.round((vmin+vmax)/2), cbX+cbW+3, y+cbH/2+4);
+    ctx.fillText(vmin.toFixed(0), cbX+cbW+3, y+cbH-2);
+    ctx.font='8px DM Sans'; ctx.save();
+    ctx.translate(cbX+cbW+30, y+cbH/2); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('dB', 0, 0); ctx.restore();
+  }
+}
+
+function fullLinePlot(cv, xData, yData, color, opts) {
+  clearCanvas(cv);
+  const xMin=opts.xMin??Math.min(...xData), xMax=opts.xMax??Math.max(...xData);
+  let yMin=opts.yMin??Math.min(...yData), yMax=opts.yMax??Math.max(...yData);
+  const pad=(yMax-yMin)*0.08;
+  yMin-=pad; yMax+=pad;
+  if(yMin===yMax){yMin-=0.1;yMax+=0.1;}
+  drawFrame(cv,M,{xMin,xMax,yMin,yMax,...opts});
+  drawLinePlot(cv,M,xData,yData,color,{xMin,xMax,yMin,yMax,...opts});
+}
+
+function fullHeatmapPlot(cv, matrix, times, freqs, opts) {
+  clearCanvas(cv);
+  // Get shared vmin/vmax if not provided
+  let vmin=Infinity, vmax=-Infinity;
+  for(let f=0;f<matrix.length;f++) for(let t=0;t<matrix[f].length;t++){
+    const v=matrix[f][t]; if(v<vmin)vmin=v; if(v>vmax)vmax=v;
+  }
+  vmin=opts.vmin??vmin; vmax=opts.vmax??vmax;
+
+  const xMin=times[0], xMax=times[times.length-1];
+  const yMin=freqs[0], yMax=freqs[freqs.length-1];
+  drawFrame(cv,MH,{xMin,xMax,yMin,yMax,...opts,xDecimals:2,yDecimals:1});
+  drawHeatmap(cv,MH,matrix,times,freqs,{vmin,vmax,...opts});
+}
+
+// ═══════════════════════════════════════════════
+//  STATE & FILE HANDLING
+// ═══════════════════════════════════════════════
+let files = { healthy: null, unhealthy: null };
+
+function setupZone(zoneId, inputId, key, nameId, labelColor) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) setFile(key, f, nameId, zoneId);
+  });
+  input.addEventListener('change', () => {
+    if (input.files[0]) setFile(key, input.files[0], nameId, zoneId);
+  });
+}
+
+function setFile(key, f, nameId, zoneId) {
+  files[key] = f;
+  const el = document.getElementById(nameId);
+  el.textContent = f.name; el.style.display = 'inline-block';
+  document.getElementById(zoneId).classList.add('loaded');
+  checkReady();
+}
+
+function checkReady() {
+  const ready = files.healthy && files.unhealthy;
+  document.getElementById('analyzeBtn').disabled = !ready;
+  document.getElementById('statusText').textContent = ready
+    ? 'Ready — click Analyze to run all 6 analyses'
+    : 'Upload both files to begin';
+}
+
+// ═══════════════════════════════════════════════
+//  PROGRESS
+// ═══════════════════════════════════════════════
+function setProgress(pct, label) {
+  document.getElementById('progressBar').style.width = pct+'%';
+  document.getElementById('progressLabel').textContent = label;
+}
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+// ═══════════════════════════════════════════════
+//  MAIN ANALYSIS PIPELINE
+// ═══════════════════════════════════════════════
+async function runAnalysis() {
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+
+  setProgress(5, 'Decoding audio files…'); await sleep(0);
+
+  const TARGET_SR = 48000;
+  let { sig: sigH, sr: srH } = await decodeFile(files.healthy);
+  let { sig: sigU, sr: srU } = await decodeFile(files.unhealthy);
+
+  if (srH !== TARGET_SR) sigH = resample(sigH, srH, TARGET_SR);
+  if (srU !== TARGET_SR) sigU = resample(sigU, srU, TARGET_SR);
+  const sr = TARGET_SR;
+
+  setProgress(15, 'Extracting single impacts…'); await sleep(0);
+  const trimH = extractFirstImpact(sigH, sr);
+  const trimU = extractFirstImpact(sigU, sr);
+
+  setProgress(22, 'Plotting time domain…'); await sleep(0);
+  // ── Time domain ──
+  {
+    // Full recordings
+    const tH = Float32Array.from({length:sigH.length},(_,i)=>i/sr);
+    const tU = Float32Array.from({length:sigU.length},(_,i)=>i/sr);
+    const yMinFull = -1.1, yMaxFull = 1.1;
+    fullLinePlot(document.getElementById('cvTimeFull_H'), tH, sigH, '#3a9de0',
+      {title:'Time Domain — Healthy (full)',xLabel:'Time (s)',yLabel:'Norm. Amplitude',yMin:yMinFull,yMax:yMaxFull,lineW:0.7});
+    fullLinePlot(document.getElementById('cvTimeFull_U'), tU, sigU, '#e04060',
+      {title:'Time Domain — Unhealthy (full)',xLabel:'Time (s)',yLabel:'Norm. Amplitude',yMin:yMinFull,yMax:yMaxFull,lineW:0.7});
+    // Trimmed
+    const ttH = Float32Array.from({length:trimH.length},(_,i)=>i/sr);
+    const ttU = Float32Array.from({length:trimU.length},(_,i)=>i/sr);
+    fullLinePlot(document.getElementById('cvTimeTrim_H'), ttH, trimH, '#3a9de0',
+      {title:'Trimmed Impact — Healthy',xLabel:'Time (s)',yLabel:'Norm. Amplitude',yMin:-1.1,yMax:1.1,lineW:0.8});
+    fullLinePlot(document.getElementById('cvTimeTrim_U'), ttU, trimU, '#e04060',
+      {title:'Trimmed Impact — Unhealthy',xLabel:'Time (s)',yLabel:'Norm. Amplitude',yMin:-1.1,yMax:1.1,lineW:0.8});
+  }
+
+  setProgress(32, 'Computing FFT…'); await sleep(0);
+  // ── FFT ──
+  {
+    const fftH = computeFFT(trimH, sr);
+    const fftU = computeFFT(trimU, sr);
+    const yMax = Math.max(Math.max(...fftH.mag)*1.1, Math.max(...fftU.mag)*1.1);
+    fullLinePlot(document.getElementById('cvFFT_H'), fftH.freqs, fftH.mag, '#3a9de0',
+      {title:'FFT Spectrum — Healthy',xLabel:'Frequency (kHz)',yLabel:'Norm. Magnitude',xMax:sr/2/1000,yMin:0,yMax,xDecimals:0,yDecimals:3,lineW:0.8});
+    fullLinePlot(document.getElementById('cvFFT_U'), fftU.freqs, fftU.mag, '#e04060',
+      {title:'FFT Spectrum — Unhealthy',xLabel:'Frequency (kHz)',yLabel:'Norm. Magnitude',xMax:sr/2/1000,yMin:0,yMax,xDecimals:0,yDecimals:3,lineW:0.8});
+  }
+
+  setProgress(42, 'Computing PSD…'); await sleep(0);
+  // ── PSD ──
+  {
+    const psdH = computePSD(trimH, sr, 4096);
+    const psdU = computePSD(trimU, sr, 4096);
+    const floor = 1e-20;
+    const dBH = Float32Array.from(psdH.psd, v => 10*Math.log10(Math.max(v,floor)));
+    const dBU = Float32Array.from(psdU.psd, v => 10*Math.log10(Math.max(v,floor)));
+    const dbMin = Math.min(Math.min(...dBH), Math.min(...dBU));
+    const dbMax = Math.max(Math.max(...dBH), Math.max(...dBU)) + 3;
+    const linMax = Math.max(Math.max(...psdH.psd), Math.max(...psdU.psd)) * 1.05;
+    const xMaxKHz = sr/2/1000;
+
+    fullLinePlot(document.getElementById('cvPSD_HdB'), psdH.freqs, dBH, '#3a9de0',
+      {title:'PSD — Healthy [dB scale]',xLabel:'Frequency (kHz)',yLabel:'PSD (dB re 1 a.u.²/Hz)',
+       xMax:xMaxKHz,yMin:dbMin,yMax:dbMax,xDecimals:0,yDecimals:0,lineW:0.7});
+    fullLinePlot(document.getElementById('cvPSD_UdB'), psdU.freqs, dBU, '#e04060',
+      {title:'PSD — Unhealthy [dB scale]',xLabel:'Frequency (kHz)',yLabel:'PSD (dB re 1 a.u.²/Hz)',
+       xMax:xMaxKHz,yMin:dbMin,yMax:dbMax,xDecimals:0,yDecimals:0,lineW:0.7});
+    fullLinePlot(document.getElementById('cvPSD_Hlin'), psdH.freqs, psdH.psd, '#3a9de0',
+      {title:'PSD — Healthy [linear scale]',xLabel:'Frequency (kHz)',yLabel:'PSD (a.u.² / Hz)',
+       xMax:xMaxKHz,yMin:0,yMax:linMax,xDecimals:0,yDecimals:6,lineW:0.7});
+    fullLinePlot(document.getElementById('cvPSD_Ulin'), psdU.freqs, psdU.psd, '#e04060',
+      {title:'PSD — Unhealthy [linear scale]',xLabel:'Frequency (kHz)',yLabel:'PSD (a.u.² / Hz)',
+       xMax:xMaxKHz,yMin:0,yMax:linMax,xDecimals:0,yDecimals:6,lineW:0.7});
+  }
+
+  setProgress(55, 'Computing STFT…'); await sleep(0);
+  // ── STFT ──
+  {
+    const stH = computeSTFT(trimH, sr);
+    const stU = computeSTFT(trimU, sr);
+    // Shared vmin/vmax
+    let vmin=Infinity, vmax=-Infinity;
+    for(const m of [stH.matrix,stU.matrix]) for(const row of m) for(const v of row){if(v<vmin)vmin=v;if(v>vmax)vmax=v;}
+    // Only show up to 12kHz for clarity
+    const maxFreqKHz = 12, nFDisplay = stH.freqs.findIndex(f=>f>maxFreqKHz)||stH.freqs.length;
+    const matH = stH.matrix.slice(0, nFDisplay);
+    const matU = stU.matrix.slice(0, nFDisplay);
+    const freqsD = stH.freqs.slice(0, nFDisplay);
+
+    fullHeatmapPlot(document.getElementById('cvSTFT_H'), matH, stH.times, freqsD,
+      {title:'STFT Spectrogram — Healthy',xLabel:'Time (s)',yLabel:'Frequency (kHz)',
+       vmin,vmax,cmap:inferno,xDecimals:2,yDecimals:0});
+    fullHeatmapPlot(document.getElementById('cvSTFT_U'), matU, stU.times, freqsD,
+      {title:'STFT Spectrogram — Unhealthy',xLabel:'Time (s)',yLabel:'Frequency (kHz)',
+       vmin,vmax,cmap:inferno,xDecimals:2,yDecimals:0});
+  }
+
+  setProgress(72, 'Computing CWT (this may take a moment)…'); await sleep(10);
+  // ── CWT ──
+  {
+    const cwH = computeCWT(trimH, sr, 80);
+    await sleep(0);
+    const cwU = computeCWT(trimU, sr, 80);
+    let vmin=Infinity, vmax=-Infinity;
+    for(const c of [cwH.coeffs,cwU.coeffs]) for(const row of c) for(const v of row){if(v<vmin)vmin=v;if(v>vmax)vmax=v;}
+
+    fullHeatmapPlot(document.getElementById('cvCWT_H'), cwH.coeffs, cwH.times, cwH.freqs.map(f=>f/1000),
+      {title:'CWT Scalogram — Healthy (Morlet)',xLabel:'Time (s)',yLabel:'Frequency (kHz)',
+       vmin,vmax,cmap:inferno,xDecimals:2,yDecimals:1});
+    fullHeatmapPlot(document.getElementById('cvCWT_U'), cwU.coeffs, cwU.times, cwU.freqs.map(f=>f/1000),
+      {title:'CWT Scalogram — Unhealthy (Morlet)',xLabel:'Time (s)',yLabel:'Frequency (kHz)',
+       vmin,vmax,cmap:inferno,xDecimals:2,yDecimals:1});
+  }
+
+  setProgress(90, 'Computing MFCC…'); await sleep(0);
+  // ── MFCC ──
+  {
+    const mH = computeMFCC(trimH, sr);
+    const mU = computeMFCC(trimU, sr);
+    // Shared vmin/vmax
+    let vmin=Infinity, vmax=-Infinity;
+    for(const {mfccMat} of [mH,mU]) for(const row of mfccMat) for(const v of row){if(v<vmin)vmin=v;if(v>vmax)vmax=v;}
+
+    fullHeatmapPlot(document.getElementById('cvMFCC_H'), mH.mfccMat,
+      Float32Array.from({length:mH.nFrames},(_,i)=>i),
+      Float32Array.from({length:13},(_,i)=>i),
+      {title:'MFCC — Healthy',xLabel:'Frame Index',yLabel:'MFCC Index',
+       vmin,vmax,cmap:jetLike,xDecimals:0,yDecimals:0});
+    fullHeatmapPlot(document.getElementById('cvMFCC_U'), mU.mfccMat,
+      Float32Array.from({length:mU.nFrames},(_,i)=>i),
+      Float32Array.from({length:13},(_,i)=>i),
+      {title:'MFCC — Unhealthy',xLabel:'Frame Index',yLabel:'MFCC Index',
+       vmin,vmax,cmap:jetLike,xDecimals:0,yDecimals:0});
+  }
+
+  setProgress(100, 'Done.'); await sleep(200);
+  document.getElementById('progressWrap').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+setupZone('healthyZone',   'healthyInput',   'healthy',   'healthyName',   'green');
+setupZone('unhealthyZone', 'unhealthyInput', 'unhealthy', 'unhealthyName', 'red');
+</script>
+</body>
+</html>
